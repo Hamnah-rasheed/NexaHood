@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "408072425574",
+    "project_id": "nexahood-265f0",
+    "storage_bucket": "nexahood-265f0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:408072425574:android:7ea5113e3e41526c509da7",
+        "android_client_info": {
+          "package_name": "com.nexahood"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBgX3XvAHYWXzCI9yxeI28vmhe-fwdeQ-s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:408072425574:android:5111af3db0bf3123509da7",
+        "android_client_info": {
+          "package_name": "com.nexahood.nexahood"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBgX3XvAHYWXzCI9yxeI28vmhe-fwdeQ-s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
