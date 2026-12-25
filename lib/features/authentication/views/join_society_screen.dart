@@ -1,11 +1,18 @@
 
 import 'package:flutter/material.dart';
+
+import '../models/society_info.dart';
 import 'login_screen.dart';
 import 'signup_screen.dart';
 import 'society_verification_screen.dart';
 
 class JoinSocietyScreen extends StatelessWidget {
-  const JoinSocietyScreen({super.key});
+  final SocietyInfo society;
+
+  const JoinSocietyScreen({
+    super.key,
+    required this.society,
+  });
 
   static const Color beige = Color(0xFFF4F0E6);
   static const Color olive = Color(0xFF667C45);
@@ -75,9 +82,9 @@ class JoinSocietyScreen extends StatelessWidget {
 
                     const SizedBox(height: 6),
 
-                    const Text(
-                      'Greenwood Residency',
-                      style: TextStyle(
+                    Text(
+                      society.societyName,
+                      style: const TextStyle(
                         fontSize: 14,
                         color: olive,
                       ),
@@ -85,12 +92,22 @@ class JoinSocietyScreen extends StatelessWidget {
 
                     const SizedBox(height: 30),
 
-                    const Text(
-                      'Greenwood Residency',
-                      style: TextStyle(
+                    Text(
+                      society.societyName,
+                      style: const TextStyle(
                         fontSize: 21,
                         fontWeight: FontWeight.bold,
                         color: forest,
+                      ),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    Text(
+                      society.societyAddress,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.black54,
                       ),
                     ),
 
@@ -117,7 +134,9 @@ class JoinSocietyScreen extends StatelessWidget {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => const LoginScreen(),
+                            builder: (context) => LoginScreen(
+                              society: society,
+                            ),
                           ),
                         );
                       },
@@ -125,7 +144,7 @@ class JoinSocietyScreen extends StatelessWidget {
 
                     const SizedBox(height: 15),
 
-                    // Create Account - Connected!
+                    // Create Account
                     _buildOptionCard(
                       icon: Icons.person_add_alt_1,
                       title: 'Create Account',
@@ -134,7 +153,9 @@ class JoinSocietyScreen extends StatelessWidget {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => const SignupScreen(),
+                            builder: (context) => SignupScreen(
+                              society: society,
+                            ),
                           ),
                         );
                       },
@@ -165,7 +186,7 @@ class JoinSocietyScreen extends StatelessWidget {
                       width: double.infinity,
                       padding: const EdgeInsets.all(15),
                       decoration: BoxDecoration(
-                        color: sage.withOpacity(0.55),
+                        color: sage.withValues(alpha: 0.55),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Text(
@@ -191,7 +212,7 @@ class JoinSocietyScreen extends StatelessWidget {
                 color: beige,
                 border: Border(
                   top: BorderSide(
-                    color: sage.withOpacity(0.7),
+                    color: sage.withValues(alpha: 0.7),
                   ),
                 ),
               ),
@@ -240,7 +261,7 @@ class JoinSocietyScreen extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(17),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.65),
+          color: Colors.white.withValues(alpha: 0.65),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: sage,
@@ -253,7 +274,7 @@ class JoinSocietyScreen extends StatelessWidget {
               width: 45,
               height: 45,
               decoration: BoxDecoration(
-                color: sage.withOpacity(0.65),
+                color: sage.withValues(alpha: 0.65),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(

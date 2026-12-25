@@ -2,12 +2,18 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../models/society_info.dart';
 import 'signup_screen.dart';
 import 'email_otp_verification_screen.dart';
 import '../../home/views/home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final SocietyInfo? society;
+
+  const LoginScreen({
+    super.key,
+    this.society,
+  });
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -71,11 +77,23 @@ class _LoginScreenState extends State<LoginScreen> {
 
       // CHECK EMAIL VERIFICATION
       if (updatedUser == null || !updatedUser.emailVerified) {
+        if (widget.society == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Please verify your society before continuing registration.',
+              ),
+            ),
+          );
+          return;
+        }
+
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
             builder: (context) => EmailOtpVerificationScreen(
               email: email,
+              society: widget.society!,
             ),
           ),
         );
@@ -89,7 +107,6 @@ class _LoginScreenState extends State<LoginScreen> {
           builder: (context) => const HomeScreen(),
         ),
       );
-
     } on FirebaseAuthException catch (e) {
       String message;
 
@@ -124,14 +141,12 @@ class _LoginScreenState extends State<LoginScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );
-
     } catch (e) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Something went wrong: $e')),
       );
-
     } finally {
       if (mounted) {
         setState(() {
@@ -166,7 +181,6 @@ class _LoginScreenState extends State<LoginScreen> {
           content: Text('Password reset link sent. Check your email.'),
         ),
       );
-
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
 
@@ -392,10 +406,23 @@ class _LoginScreenState extends State<LoginScreen> {
                   Center(
                     child: TextButton(
                       onPressed: () {
+                        if (widget.society == null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Please select your society first using Get Started.',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => const SignupScreen(),
+                            builder: (context) => SignupScreen(
+                              society: widget.society!,
+                            ),
                           ),
                         );
                       },

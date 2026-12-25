@@ -7,10 +7,16 @@ import 'package:image_picker/image_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../models/society_info.dart';
 import '../../home/views/home_screen.dart';
 
 class ResidentProfileSetupScreen extends StatefulWidget {
-  const ResidentProfileSetupScreen({super.key});
+  final SocietyInfo society;
+
+  const ResidentProfileSetupScreen({
+    super.key,
+    required this.society,
+  });
 
   @override
   State<ResidentProfileSetupScreen> createState() =>
@@ -19,23 +25,23 @@ class ResidentProfileSetupScreen extends StatefulWidget {
 
 class _ResidentProfileSetupScreenState
     extends State<ResidentProfileSetupScreen> {
+
   static const Color beige = Color(0xFFF4F0E6);
   static const Color olive = Color(0xFF667C45);
   static const Color sage = Color(0xFFDCE3C9);
   static const Color forest = Color(0xFF373D2E);
 
   final nameController = TextEditingController();
-  final houseController = TextEditingController();
   final houseNumberController = TextEditingController();
   final phoneController = TextEditingController();
+  final aboutController = TextEditingController();
 
   final ImagePicker imagePicker = ImagePicker();
 
   Uint8List? profileImage;
   bool isSaving = false;
 
-  static const String societyName = 'Greenwood Residency';
-
+  // Pick profile picture
   Future<void> pickProfilePicture() async {
     try {
       final XFile? selectedImage = await imagePicker.pickImage(
@@ -68,12 +74,13 @@ class _ResidentProfileSetupScreenState
   @override
   void dispose() {
     nameController.dispose();
-    houseController.dispose();
     houseNumberController.dispose();
     phoneController.dispose();
+    aboutController.dispose();
     super.dispose();
   }
 
+  // Text field decoration
   InputDecoration fieldDecoration(String hint) {
     return InputDecoration(
       hintText: hint,
@@ -101,6 +108,7 @@ class _ResidentProfileSetupScreenState
     );
   }
 
+  // Field labels
   Widget fieldLabel(String text) {
     return Text(
       text,
@@ -112,14 +120,14 @@ class _ResidentProfileSetupScreenState
     );
   }
 
+  // Save resident profile
   Future<void> completeProfile() async {
     if (nameController.text.trim().isEmpty ||
-        houseController.text.trim().isEmpty ||
         houseNumberController.text.trim().isEmpty ||
         phoneController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please fill in all fields.'),
+          content: Text('Please fill in all required fields.'),
         ),
       );
       return;
@@ -149,23 +157,38 @@ class _ResidentProfileSetupScreenState
         'uid': user.uid,
         'fullName': nameController.text.trim(),
         'email': user.email ?? '',
-        'houseBlock': houseController.text.trim(),
         'houseNumber': houseNumberController.text.trim(),
         'phone': phoneController.text.trim(),
-        'societyName': societyName,
+
+        // About is optional
+        'about': aboutController.text.trim(),
+
+        // Remove the previous duplicate field
+        'houseBlock': FieldValue.delete(),
+
+        // Verified society information
+        'societyId': widget.society.societyId,
+        'societyName': widget.society.societyName,
+        'societyAddress': widget.society.societyAddress,
+        'societyLatitude': widget.society.latitude,
+        'societyLongitude': widget.society.longitude,
+        'societyRadius': widget.society.radius,
+
         'role': 'Resident',
         'profileImageBase64': imageBase64,
         'updatedAt': FieldValue.serverTimestamp(),
       };
 
-      // Save resident information in Firestore.
+      // Save resident information in Firestore
       await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
           .set(residentData, SetOptions(merge: true));
 
-      // Update the Firebase Authentication display name.
-      await user.updateDisplayName(nameController.text.trim());
+      // Update Firebase Authentication display name
+      await user.updateDisplayName(
+        nameController.text.trim(),
+      );
 
       if (!mounted) return;
 
@@ -176,7 +199,7 @@ class _ResidentProfileSetupScreenState
         ),
       );
 
-      // Navigate to the Home screen.
+      // Navigate to Home screen
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(
@@ -184,6 +207,7 @@ class _ResidentProfileSetupScreenState
         ),
             (route) => false,
       );
+
     } catch (e) {
       if (!mounted) return;
 
@@ -218,6 +242,8 @@ class _ResidentProfileSetupScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+
+                  // Logo
                   Center(
                     child: Image.asset(
                       'assets/images/nexahood_icon.png',
@@ -269,21 +295,25 @@ class _ResidentProfileSetupScreenState
                           color: forest,
                           size: 22,
                         ),
+
                         const SizedBox(width: 12),
-                        const Expanded(
+
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                societyName,
-                                style: TextStyle(
+                                widget.society.societyName,
+                                style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
                                   color: forest,
                                 ),
                               ),
-                              SizedBox(height: 5),
-                              Text(
+
+                              const SizedBox(height: 5),
+
+                              const Text(
                                 'Verified society · Resident',
                                 style: TextStyle(
                                   fontSize: 10,
@@ -387,7 +417,9 @@ class _ResidentProfileSetupScreenState
 
                   // Full Name
                   fieldLabel('Full Name'),
+
                   const SizedBox(height: 7),
+
                   TextField(
                     controller: nameController,
                     textCapitalization: TextCapitalization.words,
@@ -396,53 +428,62 @@ class _ResidentProfileSetupScreenState
 
                   const SizedBox(height: 18),
 
-                  // House / Flat and House Number
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 5,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            fieldLabel('House / Flat'),
-                            const SizedBox(height: 7),
-                            TextField(
-                              controller: houseController,
-                              decoration: fieldDecoration('Enter block'),
-                            ),
-                          ],
-                        ),
-                      ),
+                  // House / Flat Number
+                  fieldLabel('House / Flat Number'),
 
-                      const SizedBox(width: 12),
+                  const SizedBox(height: 7),
 
-                      Expanded(
-                        flex: 4,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            fieldLabel('House Number'),
-                            const SizedBox(height: 7),
-                            TextField(
-                              controller: houseNumberController,
-                              decoration: fieldDecoration('Number'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  TextField(
+                    controller: houseNumberController,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: fieldDecoration(
+                      'Enter your house or flat number',
+                    ),
                   ),
 
                   const SizedBox(height: 18),
 
                   // Phone Number
                   fieldLabel('Phone Number'),
+
                   const SizedBox(height: 7),
+
                   TextField(
                     controller: phoneController,
                     keyboardType: TextInputType.phone,
-                    decoration: fieldDecoration('Enter your phone number'),
+                    decoration: fieldDecoration(
+                      'Enter your phone number',
+                    ),
+                  ),
+
+                  const SizedBox(height: 18),
+
+                  // About Section (Optional)
+                  Row(
+                    children: [
+                      fieldLabel('About'),
+                      const SizedBox(width: 6),
+                      const Text(
+                        '(Optional)',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.black54,
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 7),
+
+                  TextField(
+                    controller: aboutController,
+                    maxLines: 4,
+                    minLines: 3,
+                    maxLength: 250,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: fieldDecoration(
+                      'Tell your neighbours a little about yourself...',
+                    ),
                   ),
 
                   const SizedBox(height: 28),

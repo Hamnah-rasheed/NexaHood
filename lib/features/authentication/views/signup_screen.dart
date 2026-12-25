@@ -2,11 +2,17 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../models/society_info.dart';
 import 'login_screen.dart';
 import 'email_otp_verification_screen.dart';
 
 class SignupScreen extends StatefulWidget {
-  const SignupScreen({super.key});
+  final SocietyInfo society;
+
+  const SignupScreen({
+    super.key,
+    required this.society,
+  });
 
   @override
   State<SignupScreen> createState() => _SignupScreenState();
@@ -132,6 +138,7 @@ class _SignupScreenState extends State<SignupScreen> {
         MaterialPageRoute(
           builder: (context) => EmailOtpVerificationScreen(
             email: emailController.text.trim(),
+            society: widget.society,
           ),
         ),
       );
@@ -334,7 +341,9 @@ class _SignupScreenState extends State<SignupScreen> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => const LoginScreen(),
+                            builder: (context) => LoginScreen(
+                              society: widget.society,
+                            ),
                           ),
                         );
                       },

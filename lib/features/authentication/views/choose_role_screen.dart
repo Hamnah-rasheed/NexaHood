@@ -1,9 +1,16 @@
 
-
 import 'package:flutter/material.dart';
+
+import '../models/society_info.dart';
 import 'resident_profile_setup_screen.dart';
+
 class ChooseRoleScreen extends StatefulWidget {
-  const ChooseRoleScreen({super.key});
+  final SocietyInfo society;
+
+  const ChooseRoleScreen({
+    super.key,
+    required this.society,
+  });
 
   @override
   State<ChooseRoleScreen> createState() => _ChooseRoleScreenState();
@@ -183,13 +190,18 @@ class _ChooseRoleScreenState extends State<ChooseRoleScreen> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => const ResidentProfileSetupScreen(),
+                          builder: (context) =>
+                              ResidentProfileSetupScreen(
+                                society: widget.society,
+                              ),
                         ),
                       );
                     } else {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Business Owner setup will be added later.'),
+                          content: Text(
+                            'Business Owner setup will be added later.',
+                          ),
                         ),
                       );
                     }

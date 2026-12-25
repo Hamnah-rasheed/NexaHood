@@ -1,6 +1,8 @@
-
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:geocoding/geocoding.dart';
+import '../models/society_info.dart';
 import 'join_society_screen.dart';
 
 class SocietyVerificationScreen extends StatefulWidget {
@@ -15,14 +17,18 @@ class _SocietyVerificationScreenState
     extends State<SocietyVerificationScreen> {
   final TextEditingController societyCodeController =
   TextEditingController();
-
+  final Geocoding geocoding = Geocoding();
   static const Color beige = Color(0xFFF4F0E6);
   static const Color olive = Color(0xFF667C45);
   static const Color sage = Color(0xFFDCE3C9);
   static const Color darkGreen = Color(0xFF373D2E);
 
   Position? detectedPosition;
+  String? detectedAddress;
+  String? detectedArea;
+
   bool isDetectingLocation = false;
+  bool isCheckingSociety = false;
 
   @override
   void dispose() {
@@ -42,21 +48,33 @@ class _SocietyVerificationScreenState
     );
   }
 
+  String getValue(List<String?> values) {
+    for (final value in values) {
+      if (value != null && value.trim().isNotEmpty) {
+        return value.trim();
+      }
+    }
+    return '';
+  }
+
+  // Detect the device's actual GPS location.
   Future<void> detectLocation() async {
+    if (isDetectingLocation) return;
+
     setState(() {
       isDetectingLocation = true;
       detectedPosition = null;
+      detectedAddress = null;
+      detectedArea = null;
     });
 
     try {
       // Check whether location services are enabled.
-      bool serviceEnabled =
+      final bool serviceEnabled =
       await Geolocator.isLocationServiceEnabled();
 
       if (!serviceEnabled) {
-        showMessage(
-          'Please turn on your phone location services.',
-        );
+        showMessage('Please turn on your phone location services.');
         return;
       }
 
@@ -79,17 +97,26 @@ class _SocietyVerificationScreenState
         showMessage(
           'Location permission is permanently denied. Enable it in app settings.',
         );
+
         await Geolocator.openAppSettings();
         return;
       }
 
-      // Get the user's current location.
-      Position position = await Geolocator.getCurrentPosition(
+      // Get the current GPS coordinates.
+      final Position position =
+      await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 15),
+          timeLimit: Duration(seconds: 20),
         ),
       );
+
+      // Print GPS details for debugging.
+      debugPrint('========== NEXAHOOD GPS ==========');
+      debugPrint('Latitude: ${position.latitude}');
+      debugPrint('Longitude: ${position.longitude}');
+      debugPrint('Accuracy: ${position.accuracy} metres');
+      debugPrint('==================================');
 
       if (!mounted) return;
 
@@ -97,13 +124,77 @@ class _SocietyVerificationScreenState
         detectedPosition = position;
       });
 
-      showMessage(
-        'Your location has been detected successfully!',
-      );
+      // Convert GPS coordinates into a readable address.
+      try {
+        final List<Placemark> placemarks =
+        await geocoding.placemarkFromCoordinates(
+          position.latitude,
+          position.longitude,
+        ).timeout(const Duration(seconds: 15));
+
+        if (placemarks.isNotEmpty) {
+          final Placemark place = placemarks.first;
+
+          final String area = getValue([
+            place.subLocality,
+            place.locality,
+            place.subAdministrativeArea,
+            place.administrativeArea,
+          ]);
+
+          final List<String> addressParts = [
+            place.name ?? '',
+            place.street ?? '',
+            place.subLocality ?? '',
+            place.locality ?? '',
+            place.subAdministrativeArea ?? '',
+            place.administrativeArea ?? '',
+            place.postalCode ?? '',
+            place.country ?? '',
+          ];
+
+          // Remove empty and duplicate address parts.
+          final List<String> uniqueParts = [];
+
+          for (final String part in addressParts) {
+            final String value = part.trim();
+
+            if (value.isNotEmpty &&
+                !uniqueParts.any(
+                      (existing) =>
+                  existing.toLowerCase() == value.toLowerCase(),
+                )) {
+              uniqueParts.add(value);
+            }
+          }
+
+          if (!mounted) return;
+
+          setState(() {
+            detectedArea = area.isEmpty ? null : area;
+
+            detectedAddress = uniqueParts.isEmpty
+                ? '${position.latitude}, ${position.longitude}'
+                : uniqueParts.join(', ');
+          });
+
+          showMessage('Your location and address were detected!');
+        } else {
+          showMessage(
+            'GPS detected your location, but the address is unavailable.',
+          );
+        }
+      } catch (e) {
+        debugPrint('Geocoding error: $e');
+
+        showMessage(
+          'GPS detected your location, but the address could not be retrieved.',
+        );
+      }
     } catch (e) {
-      showMessage(
-        'Unable to detect location. Please try again.',
-      );
+      debugPrint('GPS detection error: $e');
+
+      showMessage('Unable to detect location. Please try again.');
     } finally {
       if (mounted) {
         setState(() {
@@ -113,21 +204,188 @@ class _SocietyVerificationScreenState
     }
   }
 
-  void continueToNextScreen() {
-    if (societyCodeController.text.trim().isEmpty &&
-        detectedPosition == null) {
-      showMessage(
-        'Please detect your location or enter a society code.',
-      );
+  // Match the resident's GPS coordinates with registered societies.
+  Future<void> continueToNextScreen() async {
+    if (detectedPosition == null) {
+      showMessage('Please detect your location first.');
       return;
     }
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const JoinSocietyScreen(),
-      ),
-    );
+    if (isCheckingSociety) return;
+
+    setState(() {
+      isCheckingSociety = true;
+    });
+
+    try {
+      showMessage('Checking your society...');
+
+      final double residentLatitude = detectedPosition!.latitude;
+      final double residentLongitude = detectedPosition!.longitude;
+
+      debugPrint('========== NEXAHOOD SOCIETY CHECK ==========');
+      debugPrint('Resident latitude: $residentLatitude');
+      debugPrint('Resident longitude: $residentLongitude');
+
+      // Fetch all society documents first. We check isActive in Dart so
+      // the console shows whether a document is missing/wrong on that field.
+      final snapshot = await FirebaseFirestore.instance
+          .collection('societies')
+          .get();
+
+      debugPrint('Society documents fetched: ${snapshot.docs.length}');
+
+      if (snapshot.docs.isEmpty) {
+        showMessage(
+          'No society documents were found in the societies collection.',
+        );
+        return;
+      }
+
+      SocietyInfo? matchedSociety;
+      String? nearestSocietyName;
+      double nearestDistance = double.infinity;
+      double matchedDistance = double.infinity;
+      double? nearestRadius;
+      int activeSocietyCount = 0;
+      int validSocietyCount = 0;
+
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+
+        final String societyName =
+        (data['societyName'] ?? doc.id).toString();
+        final dynamic activeValue = data['isActive'];
+
+        debugPrint(
+          'Document: ${doc.id} | '
+              'Name: $societyName | isActive: $activeValue | '
+              'latitude: ${data['latitude']} | '
+              'longitude: ${data['longitude']} | '
+              'radius: ${data['radius']}',
+        );
+
+        // Only active societies can be matched.
+        if (activeValue != true) {
+          debugPrint('Skipping $societyName because isActive is not true.');
+          continue;
+        }
+        activeSocietyCount++;
+
+        final dynamic latitudeValue = data['latitude'];
+        final dynamic longitudeValue = data['longitude'];
+        final dynamic radiusValue = data['radius'];
+
+        if (latitudeValue is! num ||
+            longitudeValue is! num ||
+            radiusValue is! num ||
+            radiusValue <= 0) {
+          debugPrint(
+            'Skipping $societyName: latitude, longitude, or radius '
+                'is missing or is not a Number.',
+          );
+          continue;
+        }
+
+        final double societyLatitude = latitudeValue.toDouble();
+        final double societyLongitude = longitudeValue.toDouble();
+        final double radius = radiusValue.toDouble();
+
+        validSocietyCount++;
+
+        final double distance = Geolocator.distanceBetween(
+          residentLatitude,
+          residentLongitude,
+          societyLatitude,
+          societyLongitude,
+        );
+
+        debugPrint(
+          'Distance to $societyName: '
+              '${distance.toStringAsFixed(2)} metres; '
+              'allowed radius: $radius metres',
+        );
+
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearestSocietyName = societyName;
+          nearestRadius = radius;
+        }
+
+        if (distance <= radius && distance < matchedDistance) {
+          matchedDistance = distance;
+          matchedSociety = SocietyInfo(
+            societyId: doc.id,
+            societyName: societyName,
+            societyAddress: (data['address'] ?? '').toString(),
+            latitude: societyLatitude,
+            longitude: societyLongitude,
+            radius: radius,
+          );
+        }
+      }
+
+      debugPrint('Active societies: $activeSocietyCount');
+      debugPrint('Valid active societies: $validSocietyCount');
+
+      if (!mounted) return;
+
+      if (activeSocietyCount == 0) {
+        showMessage(
+          'No active societies found. Check isActive is Boolean true.',
+        );
+        return;
+      }
+
+      if (validSocietyCount == 0) {
+        showMessage(
+          'Active societies were found, but their coordinates or radius '
+              'are missing or have the wrong type.',
+        );
+        return;
+      }
+
+      if (matchedSociety == null) {
+        final String nearestDetails = nearestSocietyName == null
+            ? ''
+            : ' Nearest: $nearestSocietyName, '
+            '${nearestDistance.toStringAsFixed(0)} m away '
+            '(radius: ${nearestRadius?.toStringAsFixed(0)} m).';
+
+        debugPrint(
+          'No society matched. Nearest society: $nearestSocietyName; '
+              'distance: $nearestDistance; radius: $nearestRadius',
+        );
+
+        showMessage('No registered society covers your location.$nearestDetails');
+        return;
+      }
+
+      debugPrint('MATCHED SOCIETY: ${matchedSociety.societyName}');
+      debugPrint('============================================');
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => JoinSocietyScreen(
+            society: matchedSociety!,
+          ),
+        ),
+      );
+    } catch (e, stackTrace) {
+      debugPrint('Society verification error: $e');
+      debugPrint('Society verification stack trace: $stackTrace');
+
+      if (mounted) {
+        showMessage('Society verification failed: $e');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          isCheckingSociety = false;
+        });
+      }
+    }
   }
 
   @override
@@ -146,7 +404,6 @@ class _SocietyVerificationScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // NexaHood Logo
                   Center(
                     child: Image.asset(
                       'assets/images/nexahood_icon.png',
@@ -158,7 +415,6 @@ class _SocietyVerificationScreenState
 
                   const SizedBox(height: 25),
 
-                  // Heading
                   const Text(
                     'Find Your Neighborhood',
                     style: TextStyle(
@@ -170,7 +426,6 @@ class _SocietyVerificationScreenState
 
                   const SizedBox(height: 10),
 
-                  // Description
                   const Text(
                     'Connect with your local community by verifying '
                         'your residential society.',
@@ -216,8 +471,7 @@ class _SocietyVerificationScreenState
                         const SizedBox(height: 5),
 
                         const Text(
-                          'Find registered society near you using '
-                              'your current location.',
+                          'Find your current area and nearby society.',
                           style: TextStyle(
                             fontSize: 11,
                             color: Color(0xFF62675A),
@@ -260,32 +514,118 @@ class _SocietyVerificationScreenState
                           ),
                         ),
 
-                        // Location detection status
+                        // Detected location details
                         if (detectedPosition != null) ...[
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 15),
+
                           Container(
-                            padding: const EdgeInsets.all(10),
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Row(
+                            child: Column(
+                              crossAxisAlignment:
+                              CrossAxisAlignment.start,
                               children: [
-                                Icon(
-                                  Icons.check_circle,
-                                  color: olive,
-                                  size: 19,
+                                const Row(
+                                  children: [
+                                    Icon(
+                                      Icons.check_circle,
+                                      color: olive,
+                                      size: 19,
+                                    ),
+                                    SizedBox(width: 7),
+                                    Expanded(
+                                      child: Text(
+                                        'Location detected successfully!',
+                                        style: TextStyle(
+                                          color: darkGreen,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'Location detected successfully!',
+
+                                const SizedBox(height: 12),
+
+                                const Text(
+                                  'DETECTED ADDRESS',
+                                  style: TextStyle(
+                                    color: olive,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+
+                                const SizedBox(height: 5),
+
+                                Text(
+                                  detectedAddress ??
+                                      'Address is unavailable.',
+                                  style: const TextStyle(
+                                    color: darkGreen,
+                                    fontSize: 12,
+                                    height: 1.5,
+                                  ),
+                                ),
+
+                                if (detectedArea != null) ...[
+                                  const SizedBox(height: 12),
+
+                                  const Text(
+                                    'NEARBY AREA',
                                     style: TextStyle(
+                                      color: olive,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+
+                                  const SizedBox(height: 5),
+
+                                  Text(
+                                    detectedArea!,
+                                    style: const TextStyle(
                                       color: darkGreen,
-                                      fontSize: 11,
+                                      fontSize: 13,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
+                                ],
+
+                                const SizedBox(height: 12),
+
+                                const Divider(height: 1),
+
+                                const SizedBox(height: 9),
+
+                                const Row(
+                                  crossAxisAlignment:
+                                  CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(
+                                      Icons.info_outline,
+                                      size: 15,
+                                      color: Colors.grey,
+                                    ),
+                                    SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        'Your housing society has not yet '
+                                            'been verified. We will match it '
+                                            'with registered societies.',
+                                        style: TextStyle(
+                                          color: Colors.grey,
+                                          fontSize: 10,
+                                          height: 1.4,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -297,7 +637,6 @@ class _SocietyVerificationScreenState
 
                   const SizedBox(height: 17),
 
-                  // OR Divider
                   const Row(
                     children: [
                       Expanded(child: Divider()),
@@ -380,21 +719,33 @@ class _SocietyVerificationScreenState
 
                   const SizedBox(height: 25),
 
-                  // Continue Button
                   SizedBox(
                     width: double.infinity,
                     height: 48,
                     child: ElevatedButton(
-                      onPressed: continueToNextScreen,
+                      onPressed: isCheckingSociety
+                          ? null
+                          : continueToNextScreen,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: olive,
                         foregroundColor: Colors.white,
+                        disabledBackgroundColor:
+                        olive.withValues(alpha: 0.6),
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
-                      child: const Text(
+                      child: isCheckingSociety
+                          ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                          : const Text(
                         'Continue',
                         style: TextStyle(
                           fontSize: 15,

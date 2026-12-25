@@ -1,6 +1,11 @@
 
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'toolkit_screen.dart';
+import 'create_post_screen.dart';
+import 'profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -28,6 +33,7 @@ class _HomeScreenState extends State<HomeScreen> {
     'Trending',
   ];
 
+  // Original dummy community posts.
   final List<Map<String, dynamic>> posts = [
     {
       'name': 'Asma Khalid',
@@ -73,6 +79,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  // Open Toolkit.
   void openToolkit() {
     Navigator.push(
       context,
@@ -82,6 +89,55 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // Open Profile.
+  void openProfile() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const ProfileScreen(),
+      ),
+    );
+  }
+
+  // Open Create Post screen.
+  Future<void> openCreatePost() async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      showComingSoon('Please log in first');
+      return;
+    }
+
+    String societyName = 'Greenwood Residency';
+
+    try {
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+
+      final userData = userDoc.data();
+
+      societyName = userData?['societyName'] ?? societyName;
+    } catch (e) {
+      debugPrint('Could not fetch society name: $e');
+    }
+
+    if (!mounted) return;
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CreatePostScreen(
+          societyName: societyName,
+        ),
+      ),
+    );
+
+    // New posts are not inserted into the dummy Community Feed.
+  }
+
+  // Coming soon message.
   void showComingSoon(String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -92,7 +148,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-
+  // Header.
   Widget buildHeader() {
     return Row(
       children: [
@@ -130,7 +186,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
 
-        // Notifications
+        // Notifications.
         IconButton(
           onPressed: () => showComingSoon('Notifications'),
           icon: const Icon(
@@ -140,7 +196,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
 
-        // Messages
+        // Messages.
         IconButton(
           onPressed: () => showComingSoon('Messages'),
           icon: const Icon(
@@ -153,7 +209,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-
+  // Create Post section.
   Widget buildCreatePost() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -178,7 +234,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: GestureDetector(
-                  onTap: () => showComingSoon('Create Post'),
+                  onTap: openCreatePost,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 15,
@@ -200,9 +256,11 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
+
           const SizedBox(height: 15),
           const Divider(height: 1),
           const SizedBox(height: 10),
+
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
@@ -219,7 +277,7 @@ class _HomeScreenState extends State<HomeScreen> {
               buildPostAction(
                 Icons.edit_outlined,
                 'Post',
-                    () => showComingSoon('Create Post'),
+                openCreatePost,
               ),
             ],
           ),
@@ -228,6 +286,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // Post action buttons.
   Widget buildPostAction(
       IconData icon,
       String label,
@@ -263,6 +322,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // Filter chips.
   Widget buildFilterChips() {
     return SizedBox(
       height: 42,
@@ -303,6 +363,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // Category chips.
   Widget buildCategoryChips() {
     final categories = [
       'Lost & Found',
@@ -342,6 +403,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // Dummy post card.
   Widget buildPostCard(Map<String, dynamic> post) {
     return Container(
       margin: const EdgeInsets.only(bottom: 15),
@@ -402,7 +464,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
+
           const SizedBox(height: 13),
+
           Container(
             padding: const EdgeInsets.symmetric(
               horizontal: 11,
@@ -421,7 +485,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
+
           const SizedBox(height: 12),
+
           Text(
             post['content'],
             style: const TextStyle(
@@ -430,9 +496,11 @@ class _HomeScreenState extends State<HomeScreen> {
               color: forest,
             ),
           ),
+
           const SizedBox(height: 15),
           const Divider(height: 1),
           const SizedBox(height: 10),
+
           Row(
             children: [
               buildInteractionButton(
@@ -462,6 +530,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // Like and comment buttons.
   Widget buildInteractionButton(
       IconData icon,
       String label,
@@ -489,6 +558,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // Bottom navigation.
   Widget buildBottomNavigation() {
     return Container(
       decoration: BoxDecoration(
@@ -506,14 +576,8 @@ class _HomeScreenState extends State<HomeScreen> {
         child: BottomNavigationBar(
           currentIndex: selectedIndex,
           onTap: (index) {
-            if (index == 1) {
-              setState(() {
-                selectedIndex = index;
-              });
-              openToolkit();
-              return;
-            }
 
+            // Home
             if (index == 0) {
               setState(() {
                 selectedIndex = 0;
@@ -521,6 +585,23 @@ class _HomeScreenState extends State<HomeScreen> {
               return;
             }
 
+            // Toolkit
+            if (index == 1) {
+              setState(() {
+                selectedIndex = 1;
+              });
+
+              openToolkit();
+              return;
+            }
+
+            // Profile
+            if (index == 4) {
+              openProfile();
+              return;
+            }
+
+            // Explore and Saved
             setState(() {
               selectedIndex = index;
             });
@@ -599,6 +680,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
                     buildHeader(),
+
                     const SizedBox(height: 22),
 
                     const Text(
@@ -609,7 +691,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         color: forest,
                       ),
                     ),
+
                     const SizedBox(height: 5),
+
                     const Text(
                       'Stay connected with your community.',
                       style: TextStyle(
@@ -617,15 +701,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         color: Colors.black54,
                       ),
                     ),
+
                     const SizedBox(height: 18),
 
                     buildCreatePost(),
+
                     const SizedBox(height: 22),
 
                     buildFilterChips(),
+
                     const SizedBox(height: 14),
 
                     buildCategoryChips(),
+
                     const SizedBox(height: 22),
 
                     Row(
@@ -653,8 +741,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
+
                     const SizedBox(height: 8),
 
+                    // Only original dummy posts are displayed.
                     ...posts.map(buildPostCard),
                   ]),
                 ),

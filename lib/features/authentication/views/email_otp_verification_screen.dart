@@ -1,14 +1,18 @@
 
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+
+import '../models/society_info.dart';
 import 'choose_role_screen.dart';
 
 class EmailOtpVerificationScreen extends StatefulWidget {
   final String email;
+  final SocietyInfo society;
 
   const EmailOtpVerificationScreen({
     super.key,
     required this.email,
+    required this.society,
   });
 
   @override
@@ -48,7 +52,9 @@ class _EmailOtpVerificationScreenState
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (context) => const ChooseRoleScreen(),
+            builder: (context) => ChooseRoleScreen(
+              society: widget.society,
+            ),
           ),
         );
       } else {
@@ -198,7 +204,7 @@ class _EmailOtpVerificationScreenState
                     width: double.infinity,
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: sage.withOpacity(0.55),
+                      color: sage.withValues(alpha: 0.55),
                       borderRadius: BorderRadius.circular(13),
                     ),
                     child: const Column(
