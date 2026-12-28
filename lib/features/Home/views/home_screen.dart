@@ -1,4 +1,6 @@
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -22,7 +24,11 @@ class _HomeScreenState extends State<HomeScreen> {
   static const Color paleGreen = Color(0xFFDCE3C9);
 
   int selectedIndex = 0;
+
   String selectedFilter = 'For You';
+  String selectedCategory = 'All';
+
+  String? profileImageBase64;
 
   final ScrollController _scrollController = ScrollController();
 
@@ -33,12 +39,16 @@ class _HomeScreenState extends State<HomeScreen> {
     'Trending',
   ];
 
-  // Original dummy community posts.
+  // Dummy community posts.
   final List<Map<String, dynamic>> posts = [
     {
       'name': 'Asma Khalid',
       'block': 'Block B',
       'time': '15 min ago',
+      'createdAt': DateTime.now().subtract(
+        const Duration(minutes: 15),
+      ),
+      'distanceKm': 0.8,
       'category': 'Neighbour Help',
       'content':
       'Looking for volunteers to help with a small garden clean-up this weekend. Anyone interested?',
@@ -51,6 +61,10 @@ class _HomeScreenState extends State<HomeScreen> {
       'name': 'Muhammad Ali',
       'block': 'Block A',
       'time': '1 hour ago',
+      'createdAt': DateTime.now().subtract(
+        const Duration(hours: 1),
+      ),
+      'distanceKm': 1.4,
       'category': 'Recommendations',
       'content':
       'Can anyone recommend a reliable electrician in our society? Would really appreciate your suggestions!',
@@ -63,6 +77,10 @@ class _HomeScreenState extends State<HomeScreen> {
       'name': 'Sara Ahmed',
       'block': 'Block C',
       'time': '2 hours ago',
+      'createdAt': DateTime.now().subtract(
+        const Duration(hours: 2),
+      ),
+      'distanceKm': 2.1,
       'category': 'Lost & Found',
       'content':
       'Found a set of keys near the society park. If anyone has lost them, please contact me.',
@@ -72,6 +90,105 @@ class _HomeScreenState extends State<HomeScreen> {
       'color': Color(0xFFE8D9E5),
     },
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    loadResidentProfile();
+  }
+
+  // Load the logged-in resident's profile picture from Firestore.
+  Future<void> loadResidentProfile() async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) return;
+
+    try {
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+
+      if (!mounted) return;
+
+      final data = userDoc.data();
+
+      setState(() {
+        profileImageBase64 =
+        data?['profileImageBase64'] as String?;
+      });
+    } catch (e) {
+      debugPrint('Could not load profile picture: $e');
+    }
+  }
+
+  // Convert the saved Base64 profile picture into an image.
+  ImageProvider? get residentProfileImage {
+    final imageData = profileImageBase64;
+
+    if (imageData == null || imageData.isEmpty) {
+      return null;
+    }
+
+    try {
+      return MemoryImage(base64Decode(imageData));
+    } catch (e) {
+      debugPrint('Invalid profile picture: $e');
+      return null;
+    }
+  }
+
+  // Apply category and feed filters together.
+  List<Map<String, dynamic>> get filteredPosts {
+    List<Map<String, dynamic>> result = posts.where((post) {
+      final matchesCategory = selectedCategory == 'All' ||
+          post['category'] == selectedCategory;
+
+      return matchesCategory;
+    }).toList();
+
+    switch (selectedFilter) {
+      case 'Recent':
+        result.sort(
+              (a, b) => (b['createdAt'] as DateTime)
+              .compareTo(a['createdAt'] as DateTime),
+        );
+        break;
+
+      case 'Nearby':
+      // Demo distances are used until posts have real GPS coordinates.
+        result = result.where((post) {
+          final distance =
+              (post['distanceKm'] as num?)?.toDouble() ?? 999;
+
+          return distance <= 5;
+        }).toList();
+
+        result.sort(
+              (a, b) => ((a['distanceKm'] as num?) ?? 999)
+              .compareTo((b['distanceKm'] as num?) ?? 999),
+        );
+        break;
+
+      case 'Trending':
+        result.sort((a, b) {
+          final engagementA =
+              (a['likes'] as int) + (a['comments'] as int);
+
+          final engagementB =
+              (b['likes'] as int) + (b['comments'] as int);
+
+          return engagementB.compareTo(engagementA);
+        });
+        break;
+
+      case 'For You':
+      default:
+        break;
+    }
+
+    return result;
+  }
 
   @override
   void dispose() {
@@ -89,18 +206,26 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Open Profile.
-  void openProfile() {
-    Navigator.push(
+  // Open Profile and refresh the profile picture when returning.
+  Future<void> openProfile() async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => const ProfileScreen(),
       ),
     );
+
+    if (!mounted) return;
+
+    await loadResidentProfile();
   }
 
   // Open Create Post screen.
-  Future<void> openCreatePost() async {
+  // Optional arguments automatically open the selected media picker.
+  Future<void> openCreatePost({
+    bool openPhotoPicker = false,
+    bool openVideoPicker = false,
+  }) async {
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
@@ -130,11 +255,11 @@ class _HomeScreenState extends State<HomeScreen> {
       MaterialPageRoute(
         builder: (context) => CreatePostScreen(
           societyName: societyName,
+          openPhotoPickerOnStart: openPhotoPicker,
+          openVideoPickerOnStart: openVideoPicker,
         ),
       ),
     );
-
-    // New posts are not inserted into the dummy Community Feed.
   }
 
   // Coming soon message.
@@ -152,41 +277,17 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget buildHeader() {
     return Row(
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'NexaHood',
-                style: TextStyle(
-                  fontSize: 27,
-                  fontWeight: FontWeight.bold,
-                  color: forest,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: const [
-                  Icon(
-                    Icons.location_on_outlined,
-                    size: 15,
-                    color: olive,
-                  ),
-                  SizedBox(width: 4),
-                  Text(
-                    'Greenwood Residency',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: forest,
-                    ),
-                  ),
-                ],
-              ),
-            ],
+        const Expanded(
+          child: Text(
+            'NexaHood',
+            style: TextStyle(
+              fontSize: 27,
+              fontWeight: FontWeight.bold,
+              color: forest,
+            ),
           ),
         ),
 
-        // Notifications.
         IconButton(
           onPressed: () => showComingSoon('Notifications'),
           icon: const Icon(
@@ -196,7 +297,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
 
-        // Messages.
         IconButton(
           onPressed: () => showComingSoon('Messages'),
           icon: const Icon(
@@ -216,25 +316,31 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: paleGreen,
-        ),
+        border: Border.all(color: paleGreen),
       ),
       child: Column(
         children: [
           Row(
             children: [
-              const CircleAvatar(
+              // Show the uploaded profile picture.
+              // If no picture exists, show the default person icon.
+              CircleAvatar(
+                radius: 20,
                 backgroundColor: paleGreen,
-                child: Icon(
+                backgroundImage: residentProfileImage,
+                child: residentProfileImage == null
+                    ? const Icon(
                   Icons.person,
                   color: olive,
-                ),
+                )
+                    : null,
               ),
+
               const SizedBox(width: 12),
+
               Expanded(
                 child: GestureDetector(
-                  onTap: openCreatePost,
+                  onTap: () => openCreatePost(),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 15,
@@ -258,8 +364,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
 
           const SizedBox(height: 15),
-          const Divider(height: 1),
-          const SizedBox(height: 10),
 
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -267,17 +371,19 @@ class _HomeScreenState extends State<HomeScreen> {
               buildPostAction(
                 Icons.photo_outlined,
                 'Photo',
-                    () => showComingSoon('Photo upload'),
+                    () => openCreatePost(openPhotoPicker: true),
               ),
+
               buildPostAction(
                 Icons.videocam_outlined,
                 'Video',
-                    () => showComingSoon('Video upload'),
+                    () => openCreatePost(openVideoPicker: true),
               ),
+
               buildPostAction(
                 Icons.edit_outlined,
                 'Post',
-                openCreatePost,
+                    () => openCreatePost(),
               ),
             ],
           ),
@@ -322,7 +428,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Filter chips.
+  // Main feed filters.
   Widget buildFilterChips() {
     return SizedBox(
       height: 42,
@@ -363,9 +469,10 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Category chips.
+  // Category filters.
   Widget buildCategoryChips() {
     final categories = [
+      'All',
       'Lost & Found',
       'Recommendations',
       'Discussions',
@@ -373,30 +480,40 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
 
     return SizedBox(
-      height: 38,
+      height: 42,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: categories.length,
         separatorBuilder: (context, index) =>
         const SizedBox(width: 8),
         itemBuilder: (context, index) {
-          return Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 13,
-              vertical: 9,
+          final category = categories[index];
+          final isSelected = selectedCategory == category;
+
+          return ChoiceChip(
+            label: Text(category),
+            selected: isSelected,
+            onSelected: (selected) {
+              if (!selected) return;
+
+              setState(() {
+                selectedCategory = category;
+              });
+            },
+            selectedColor: olive,
+            backgroundColor: Colors.white,
+            labelStyle: TextStyle(
+              fontSize: 11,
+              color: isSelected ? Colors.white : forest,
+              fontWeight: FontWeight.w600,
             ),
-            decoration: BoxDecoration(
-              color: paleGreen.withValues(alpha: 0.55),
+            side: BorderSide(
+              color: isSelected ? olive : paleGreen,
+            ),
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
             ),
-            child: Text(
-              categories[index],
-              style: const TextStyle(
-                fontSize: 11,
-                color: forest,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
+            showCheckmark: false,
           );
         },
       ),
@@ -411,9 +528,7 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: paleGreen,
-        ),
+        border: Border.all(color: paleGreen),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -431,7 +546,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
+
               const SizedBox(width: 10),
+
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -455,6 +572,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
+
               IconButton(
                 onPressed: () => showComingSoon('Post options'),
                 icon: const Icon(
@@ -508,13 +626,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 '${post['likes']} Likes',
                     () => showComingSoon('Like'),
               ),
+
               const SizedBox(width: 20),
+
               buildInteractionButton(
                 Icons.mode_comment_outlined,
                 '${post['comments']} Comments',
                     () => showComingSoon('Comments'),
               ),
+
               const Spacer(),
+
               IconButton(
                 onPressed: () => showComingSoon('Share'),
                 icon: const Icon(
@@ -576,8 +698,6 @@ class _HomeScreenState extends State<HomeScreen> {
         child: BottomNavigationBar(
           currentIndex: selectedIndex,
           onTap: (index) {
-
-            // Home
             if (index == 0) {
               setState(() {
                 selectedIndex = 0;
@@ -585,7 +705,6 @@ class _HomeScreenState extends State<HomeScreen> {
               return;
             }
 
-            // Toolkit
             if (index == 1) {
               setState(() {
                 selectedIndex = 1;
@@ -595,13 +714,15 @@ class _HomeScreenState extends State<HomeScreen> {
               return;
             }
 
-            // Profile
             if (index == 4) {
+              setState(() {
+                selectedIndex = 4;
+              });
+
               openProfile();
               return;
             }
 
-            // Explore and Saved
             setState(() {
               selectedIndex = index;
             });
@@ -728,6 +849,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             color: forest,
                           ),
                         ),
+
                         TextButton(
                           onPressed: () =>
                               showComingSoon('All posts'),
@@ -744,8 +866,45 @@ class _HomeScreenState extends State<HomeScreen> {
 
                     const SizedBox(height: 8),
 
-                    // Only original dummy posts are displayed.
-                    ...posts.map(buildPostCard),
+                    if (filteredPosts.isEmpty)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius:
+                          BorderRadius.circular(16),
+                          border: Border.all(color: paleGreen),
+                        ),
+                        child: const Column(
+                          children: [
+                            Icon(
+                              Icons.search_off_rounded,
+                              size: 34,
+                              color: olive,
+                            ),
+                            SizedBox(height: 10),
+                            Text(
+                              'No posts found',
+                              style: TextStyle(
+                                color: forest,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            SizedBox(height: 5),
+                            Text(
+                              'Try another feed filter or category.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Colors.black54,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      ...filteredPosts.map(buildPostCard),
                   ]),
                 ),
               ),

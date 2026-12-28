@@ -30,219 +30,147 @@ class JoinSocietyScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: beige,
       body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 22,
-                  vertical: 15,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Top bar
-                    Row(
-                      children: [
-                        IconButton(
-                          onPressed: () => Navigator.pop(context),
-                          icon: const Icon(
-                            Icons.arrow_back,
-                            color: forest,
-                          ),
-                        ),
-                        const Spacer(),
-                        const Icon(
-                          Icons.notifications_none,
-                          color: forest,
-                          size: 25,
-                        ),
-                        const SizedBox(width: 15),
-                        CircleAvatar(
-                          radius: 18,
-                          backgroundColor: sage,
-                          child: const Icon(
-                            Icons.person,
-                            color: olive,
-                          ),
-                        ),
-                      ],
-                    ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 22,
+            vertical: 25,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 20),
 
-                    const SizedBox(height: 20),
-
-                    const Text(
-                      'Join your society',
-                      style: TextStyle(
-                        fontSize: 27,
-                        fontWeight: FontWeight.bold,
-                        color: forest,
-                      ),
-                    ),
-
-                    const SizedBox(height: 6),
-
-                    Text(
-                      society.societyName,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: olive,
-                      ),
-                    ),
-
-                    const SizedBox(height: 30),
-
-                    Text(
-                      society.societyName,
-                      style: const TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.bold,
-                        color: forest,
-                      ),
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    Text(
-                      society.societyAddress,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.black54,
-                      ),
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    const Text(
-                      'Society verification complete. Sign in or create '
-                          'your account before entering any dashboard.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        height: 1.6,
-                        color: Colors.black54,
-                      ),
-                    ),
-
-                    const SizedBox(height: 30),
-
-                    // Login
-                    _buildOptionCard(
-                      icon: Icons.login,
-                      title: 'Login',
-                      subtitle: 'I already have a NexaHood account',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => LoginScreen(
-                              society: society,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-
-                    const SizedBox(height: 15),
-
-                    // Create Account
-                    _buildOptionCard(
-                      icon: Icons.person_add_alt_1,
-                      title: 'Create Account',
-                      subtitle: "I'm new to the community",
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => SignupScreen(
-                              society: society,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-
-                    const SizedBox(height: 15),
-
-                    // Change Society
-                    _buildOptionCard(
-                      icon: Icons.location_on_outlined,
-                      title: 'Change society',
-                      subtitle: 'Return to society verification',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) =>
-                            const SocietyVerificationScreen(),
-                          ),
-                        );
-                      },
-                    ),
-
-                    const SizedBox(height: 25),
-
-                    // Information box
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(15),
-                      decoration: BoxDecoration(
-                        color: sage.withValues(alpha: 0.55),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Text(
-                        'Your society and role permissions are verified '
-                            'in the live service. This is a navigation prototype.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 11,
-                          height: 1.5,
-                          color: forest,
-                        ),
-                      ),
-                    ),
-                  ],
+              const Text(
+                'Join your society',
+                style: TextStyle(
+                  fontSize: 27,
+                  fontWeight: FontWeight.bold,
+                  color: forest,
                 ),
               ),
-            ),
 
-            // Bottom navigation
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              decoration: BoxDecoration(
-                color: beige,
-                border: Border(
-                  top: BorderSide(
-                    color: sage.withValues(alpha: 0.7),
+              const SizedBox(height: 6),
+
+              Text(
+                society.societyName,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: olive,
+                ),
+              ),
+
+              const SizedBox(height: 30),
+
+              Text(
+                society.societyName,
+                style: const TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.bold,
+                  color: forest,
+                ),
+              ),
+
+              const SizedBox(height: 8),
+
+              Text(
+                society.societyAddress,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Colors.black54,
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              const Text(
+                'Society verification complete. Sign in or create '
+                    'your account before entering any dashboard.',
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.6,
+                  color: Colors.black54,
+                ),
+              ),
+
+              const SizedBox(height: 30),
+
+              // Login
+              _buildOptionCard(
+                icon: Icons.login,
+                title: 'Login',
+                subtitle: 'I already have a NexaHood account',
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => LoginScreen(
+                        society: society,
+                      ),
+                    ),
+                  );
+                },
+              ),
+
+              const SizedBox(height: 15),
+
+              // Create Account
+              _buildOptionCard(
+                icon: Icons.person_add_alt_1,
+                title: 'Create Account',
+                subtitle: "I'm new to the community",
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => SignupScreen(
+                        society: society,
+                      ),
+                    ),
+                  );
+                },
+              ),
+
+              const SizedBox(height: 15),
+
+              // Change Society
+              _buildOptionCard(
+                icon: Icons.location_on_outlined,
+                title: 'Change society',
+                subtitle: 'Return to society verification',
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                      const SocietyVerificationScreen(),
+                    ),
+                  );
+                },
+              ),
+
+              const SizedBox(height: 25),
+
+              // Information box
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  color: sage.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  'Your society and role permissions are verified '
+                      'in the live service. This is a navigation prototype.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.5,
+                    color: forest,
                   ),
                 ),
               ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _BottomNavItem(
-                    icon: Icons.home_outlined,
-                    label: 'Home',
-                  ),
-                  _BottomNavItem(
-                    icon: Icons.explore_outlined,
-                    label: 'Explore',
-                  ),
-                  _BottomNavItem(
-                    icon: Icons.dynamic_feed_outlined,
-                    label: 'Feed',
-                  ),
-                  _BottomNavItem(
-                    icon: Icons.bookmark_border,
-                    label: 'Saved',
-                  ),
-                  _BottomNavItem(
-                    icon: Icons.person_outline,
-                    label: 'Profile',
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -283,7 +211,9 @@ class JoinSocietyScreen extends StatelessWidget {
                 size: 23,
               ),
             ),
+
             const SizedBox(width: 15),
+
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -296,7 +226,9 @@ class JoinSocietyScreen extends StatelessWidget {
                       color: forest,
                     ),
                   ),
+
                   const SizedBox(height: 5),
+
                   Text(
                     subtitle,
                     style: const TextStyle(
@@ -307,6 +239,7 @@ class JoinSocietyScreen extends StatelessWidget {
                 ],
               ),
             ),
+
             const Icon(
               Icons.chevron_right,
               color: olive,
@@ -314,38 +247,6 @@ class JoinSocietyScreen extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _BottomNavItem extends StatelessWidget {
-  final IconData icon;
-  final String label;
-
-  const _BottomNavItem({
-    required this.icon,
-    required this.label,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          icon,
-          color: JoinSocietyScreen.forest,
-          size: 22,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 10,
-            color: JoinSocietyScreen.forest,
-          ),
-        ),
-      ],
     );
   }
 }
