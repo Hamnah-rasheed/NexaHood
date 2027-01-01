@@ -15,7 +15,6 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
   static const Color beige = Color(0xFFF4F0E6);
   static const Color paleGreen = Color(0xFFDCE3C9);
 
-  // Scroll controller
   final ScrollController _scrollController = ScrollController();
 
   @override
@@ -24,7 +23,6 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
     super.dispose();
   }
 
-  // Coming Soon Message
   void showComingSoon(BuildContext context, String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -65,7 +63,6 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
           ),
         ],
       ),
-
       ToolkitSection(
         title: 'Neighborhood Services',
         subtitle: 'Find useful services and people around you.',
@@ -88,7 +85,6 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
           ),
         ],
       ),
-
       ToolkitSection(
         title: 'Society Management',
         subtitle: 'Manage requests and stay informed.',
@@ -121,7 +117,6 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
           ),
         ],
       ),
-
       ToolkitSection(
         title: 'Marketplace',
         subtitle: 'Buy, sell and explore available properties.',
@@ -239,7 +234,6 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
 
                 const SizedBox(height: 26),
 
-                // Explore Services Heading
                 const Text(
                   'Explore Services',
                   style: TextStyle(
@@ -261,10 +255,17 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
 
                 const SizedBox(height: 20),
 
-                // Toolkit Categories
-                ...sections.map(
-                      (section) => _buildSection(context, section),
-                ),
+                // Toolkit Sections
+                ...sections.map((section) {
+                  if (section.title == 'Society Management') {
+                    return _buildSocietyManagementSection(
+                      context,
+                      section,
+                    );
+                  }
+
+                  return _buildSection(context, section);
+                }),
               ],
             ),
           ),
@@ -273,7 +274,110 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
     );
   }
 
-  // Build Each Toolkit Section
+  // Society Management - Updated Design
+  Widget _buildSocietyManagementSection(
+      BuildContext context,
+      ToolkitSection section,
+      ) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 22),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: paleGreen, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Section Header
+          _buildSectionHeader(section),
+
+          const SizedBox(height: 20),
+
+          // Responsive Feature Cards
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final bool isWide = constraints.maxWidth >= 600;
+
+              final int columns = isWide ? 2 : 1;
+
+              final double spacing = 12;
+
+              final double itemWidth =
+                  (constraints.maxWidth - spacing * (columns - 1)) /
+                      columns;
+
+              return Wrap(
+                spacing: spacing,
+                runSpacing: spacing,
+                children: section.features.map((feature) {
+                  return SizedBox(
+                    width: itemWidth,
+                    height: 126,
+                    child: Material(
+                      color: beige,
+                      borderRadius: BorderRadius.circular(16),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () {
+                          showComingSoon(context, feature.title);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                feature.icon,
+                                color: olive,
+                                size: 24,
+                              ),
+
+                              const SizedBox(height: 12),
+
+                              Text(
+                                feature.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: forest,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+
+                              const SizedBox(height: 5),
+
+                              Expanded(
+                                child: Text(
+                                  feature.description,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: forest.withValues(alpha: 0.65),
+                                    fontSize: 11,
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Other Toolkit Sections - Existing Design
   Widget _buildSection(
       BuildContext context,
       ToolkitSection section,
@@ -293,54 +397,10 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Section Header
-          Row(
-            children: [
-              Container(
-                height: 42,
-                width: 42,
-                decoration: BoxDecoration(
-                  color: paleGreen,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  section.icon,
-                  color: olive,
-                  size: 23,
-                ),
-              ),
-
-              const SizedBox(width: 12),
-
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      section.title,
-                      style: const TextStyle(
-                        color: forest,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      section.subtitle,
-                      style: TextStyle(
-                        color: forest.withValues(alpha: 0.6),
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+          _buildSectionHeader(section),
 
           const SizedBox(height: 17),
 
-          // Feature Cards
           LayoutBuilder(
             builder: (context, constraints) {
               final double itemWidth =
@@ -371,9 +431,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
                                 color: olive,
                                 size: 23,
                               ),
-
                               const SizedBox(height: 9),
-
                               Text(
                                 feature.title,
                                 maxLines: 1,
@@ -384,9 +442,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-
                               const SizedBox(height: 4),
-
                               Expanded(
                                 child: Text(
                                   feature.description,
@@ -411,6 +467,53 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  // Reusable Section Header
+  Widget _buildSectionHeader(ToolkitSection section) {
+    return Row(
+      children: [
+        Container(
+          height: 42,
+          width: 42,
+          decoration: BoxDecoration(
+            color: paleGreen,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(
+            section.icon,
+            color: olive,
+            size: 23,
+          ),
+        ),
+
+        const SizedBox(width: 12),
+
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                section.title,
+                style: const TextStyle(
+                  color: forest,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                section.subtitle,
+                style: TextStyle(
+                  color: forest.withValues(alpha: 0.6),
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
